@@ -1,4 +1,6 @@
 import mongoose from "mongoose";
+import { isSQLiteMode } from "../config/dbMode.js";
+import { createSQLiteModel } from "../utils/sqliteModelAdapter.js";
 
 const systemConfigSchema = new mongoose.Schema(
   {
@@ -83,5 +85,32 @@ const systemConfigSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-const SystemConfig = mongoose.model("SystemConfig", systemConfigSchema);
+const SystemConfig = isSQLiteMode()
+  ? createSQLiteModel({
+      name: "SystemConfig",
+      tableName: "system_configs",
+      columns: ["_id", "key", "preferences", "departments", "categories", "wards", "roles", "templates", "createdAt", "updatedAt"],
+      defaults: {
+        key: "GLOBAL_SYSTEM_CONFIG",
+        preferences: () => ({
+          applicationName: "Fix My Ward — Municipal Portal",
+          municipalityName: "Coimbatore Municipal Corporation",
+          timezone: "IST - UTC+05:30",
+          dateFormat: "DD/MM/YYYY",
+          themeDefault: "Dark",
+          sessionTimeout: 60,
+          defaultPagination: 15,
+          autoRefreshInterval: 25,
+          maintenanceMode: false,
+          readOnlyMode: false,
+        }),
+        departments: () => [],
+        categories: () => [],
+        wards: () => [],
+        roles: () => [],
+        templates: () => [],
+      },
+      jsonFields: ["preferences", "departments", "categories", "wards", "roles", "templates"],
+    })
+  : mongoose.model("SystemConfig", systemConfigSchema);
 export default SystemConfig;

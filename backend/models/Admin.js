@@ -1,5 +1,7 @@
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
+import { isSQLiteMode } from "../config/dbMode.js";
+import { createSQLiteModel } from "../utils/sqliteModelAdapter.js";
 
 const adminSchema = new mongoose.Schema(
   {
@@ -65,6 +67,28 @@ adminSchema.methods.matchPassword = async function (enteredPassword) {
   return await bcrypt.compare(enteredPassword, this.password);
 };
 
-const Admin = mongoose.model("Admin", adminSchema);
+const Admin = isSQLiteMode()
+  ? createSQLiteModel({
+      name: "Admin",
+      tableName: "admins",
+      columns: ["_id", "name", "email", "password", "role", "department", "designation", "avatar", "isActive", "lastLogin", "createdAt", "updatedAt"],
+      defaults: { role: "admin", department: "General Administration", designation: "Municipal Administrator", avatar: "", isActive: true, lastLogin: null },
+      boolFields: ["isActive"],
+      dateFields: ["createdAt", "updatedAt", "lastLogin"],
+      methods: {
+        async matchPassword(enteredPassword) {
+          return await bcrypt.compare(enteredPassword, this.password);
+        },
+      },
+      async preSave() {
+        if (this.email) this.email = this.email.toLowerCase().trim();
+        if (this.name) this.name = this.name.trim();
+        if (this.isModified("password") && this.password && !this.password.startsWith("$2")) {
+          const salt = await bcrypt.genSalt(10);
+          this.password = await bcrypt.hash(this.password, salt);
+        }
+      },
+    })
+  : mongoose.model("Admin", adminSchema);
 
 export default Admin;

@@ -5,6 +5,7 @@ import helmet from "helmet";
 import morgan from "morgan";
 import mongoose from "mongoose";
 import connectDB from "./config/db.js";
+import { isSQLiteMode } from "./config/dbMode.js";
 import { validateEnv } from "./config/validateEnv.js";
 import { apiLimiter, authLimiter } from "./middleware/rateLimiter.js";
 import { sanitizeInput } from "./middleware/sanitizer.js";
@@ -19,7 +20,7 @@ import notificationRoutes from "./routes/notificationRoutes.js";
 
 dotenv.config();
 validateEnv();
-connectDB();
+await connectDB();
 
 const app = express();
 
@@ -57,10 +58,15 @@ app.use("/api/notifications", notificationRoutes);
 
 // Health Check Endpoint for Docker / Kubernetes Monitoring
 app.get("/api/health", (req, res) => {
-  const dbStatus = mongoose.connection.readyState === 1 ? "Connected" : "Disconnected";
+  const dbStatus = isSQLiteMode()
+    ? "Connected (Local SQLite SQL)"
+    : mongoose.connection.readyState === 1
+      ? "Connected"
+      : "Disconnected";
   res.status(200).json({
     success: true,
     status: "Healthy",
+    databaseMode: isSQLiteMode() ? "sqlite" : "mongodb",
     uptime: `${Math.floor(process.uptime())}s`,
     database: dbStatus,
     memoryUsage: `${Math.round(process.memoryUsage().heapUsed / 1024 / 1024)}MB`,
@@ -72,7 +78,8 @@ app.get("/api/health", (req, res) => {
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
-    message: "Fix My Ward API is running cleanly in production mode.",
+    message: "Fix My Ward API is running cleanly.",
+    databaseMode: isSQLiteMode() ? "sqlite" : "mongodb",
     environment: process.env.NODE_ENV || "development",
     timestamp: new Date().toISOString(),
   });
@@ -102,6 +109,5 @@ process.on("unhandledRejection", (err) => {
 const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () =>
-  console.log(`🚀 Server running on port ${PORT}`)
+  console.log(`🚀 Server running on port ${PORT} [${isSQLiteMode() ? "Local SQLite SQL" : "MongoDB"}]`)
 );
-

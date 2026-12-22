@@ -3,6 +3,11 @@
 
 # Environment variables
 **/.env
+**/.env.local
+
+# Local SQLite database files
+backend/data/*.sqlite
+backend/data/*.db
 
 # Build outputs
 **/dist/

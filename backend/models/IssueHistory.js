@@ -1,4 +1,6 @@
 import mongoose from "mongoose";
+import { isSQLiteMode } from "../config/dbMode.js";
+import { createSQLiteModel } from "../utils/sqliteModelAdapter.js";
 
 const issueHistorySchema = new mongoose.Schema(
   {
@@ -49,6 +51,15 @@ const issueHistorySchema = new mongoose.Schema(
 // Performance index for fetching chronological history of a specific issue
 issueHistorySchema.index({ issue: 1, createdAt: -1 });
 
-const IssueHistory = mongoose.model("IssueHistory", issueHistorySchema);
+const IssueHistory = isSQLiteMode()
+  ? createSQLiteModel({
+      name: "IssueHistory",
+      tableName: "issue_histories",
+      columns: ["_id", "issue", "admin", "action", "oldValue", "newValue", "note", "metadata", "createdAt", "updatedAt"],
+      defaults: { oldValue: null, newValue: null, note: "", metadata: () => ({}) },
+      jsonFields: ["oldValue", "newValue", "metadata"],
+      refs: { issue: "Issue", admin: "Admin" },
+    })
+  : mongoose.model("IssueHistory", issueHistorySchema);
 
 export default IssueHistory;

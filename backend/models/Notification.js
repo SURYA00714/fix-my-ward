@@ -1,4 +1,6 @@
 import mongoose from "mongoose";
+import { isSQLiteMode } from "../config/dbMode.js";
+import { createSQLiteModel } from "../utils/sqliteModelAdapter.js";
 
 const notificationSchema = new mongoose.Schema(
   {
@@ -106,5 +108,27 @@ notificationSchema.index({ recipient: 1, read: 1, createdAt: -1 });
 notificationSchema.index({ recipientType: 1, createdAt: -1 });
 notificationSchema.index({ priority: 1, read: 1, createdAt: -1 });
 
-const Notification = mongoose.model("Notification", notificationSchema);
+const Notification = isSQLiteMode()
+  ? createSQLiteModel({
+      name: "Notification",
+      tableName: "notifications",
+      columns: ["_id", "recipient", "userId", "recipientType", "sender", "title", "message", "type", "priority", "relatedIssue", "issueId", "department", "status", "read", "deliveryChannel", "metadata", "createdAt", "updatedAt"],
+      defaults: { recipientType: "Admin", sender: null, type: "Information", priority: "Medium", relatedIssue: null, issueId: null, department: "General", status: "Delivered", read: false, deliveryChannel: "In-App", metadata: () => ({}) },
+      jsonFields: ["metadata"],
+      boolFields: ["read"],
+      refs: { userId: "User", sender: "Admin", relatedIssue: "Issue", issueId: "Issue" },
+      preSave() {
+        if (this.recipient && /^[0-9a-fA-F]{24}$/.test(String(this.recipient)) && !this.userId) {
+          this.userId = this.recipient;
+        } else if (this.userId && !this.recipient) {
+          this.recipient = this.userId;
+        }
+        if (this.relatedIssue && !this.issueId) {
+          this.issueId = this.relatedIssue;
+        } else if (this.issueId && !this.relatedIssue) {
+          this.relatedIssue = this.issueId;
+        }
+      },
+    })
+  : mongoose.model("Notification", notificationSchema);
 export default Notification;

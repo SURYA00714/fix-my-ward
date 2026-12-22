@@ -1,4 +1,6 @@
 import mongoose from "mongoose";
+import { isSQLiteMode } from "../config/dbMode.js";
+import { createSQLiteModel } from "../utils/sqliteModelAdapter.js";
 
 const issueSchema = new mongoose.Schema(
   {
@@ -85,6 +87,16 @@ issueSchema.index({ category: 1 });
 issueSchema.index({ department: 1 });
 issueSchema.index({ createdAt: -1 });
 
-const Issue = mongoose.model("Issue", issueSchema);
+const Issue = isSQLiteMode()
+  ? createSQLiteModel({
+      name: "Issue",
+      tableName: "issues",
+      columns: ["_id", "title", "description", "category", "locationText", "location", "images", "status", "priority", "department", "assignedOfficer", "verified", "upvotes", "reportedBy", "createdAt", "updatedAt"],
+      defaults: { locationText: "", images: () => [], status: "Pending", priority: "Low", department: "", assignedOfficer: "", verified: false, upvotes: () => [] },
+      jsonFields: ["location", "images", "upvotes"],
+      boolFields: ["verified"],
+      refs: { reportedBy: "User", upvotes: "User" },
+    })
+  : mongoose.model("Issue", issueSchema);
 
 export default Issue;
